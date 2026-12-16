@@ -7,7 +7,11 @@
 ### Changed
 
 - **Breaking:** Support `autumn-web` 0.12. The plugin now needs `autumn-web`
-  0.12. Apps on `autumn-web` 0.11 stay on 0.1.0.
+  0.12. Apps on `autumn-web` 0.10 stay on 0.1.0. No release supports
+  `autumn-web` 0.11.
+- `DateTimePicker` reads a `jiff` zoned value (`...-05:00[America/New_York]`),
+  the form of `autumn_web::time::ZonedDateTime`. The round-trip tests use the
+  `jiff` types that the `autumn-web` 0.12 form deserializers return.
 
 ### Added
 

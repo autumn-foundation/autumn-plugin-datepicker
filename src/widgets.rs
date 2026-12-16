@@ -108,6 +108,13 @@ impl DatePicker {
     }
 }
 
+/// The `chrono` form of an Autumn timestamp. The Autumn clock gives a
+/// `jiff` timestamp. The date math of this crate uses `chrono`.
+pub(crate) fn utc_from(now: autumn_web::time::Timestamp) -> DateTime<Utc> {
+    DateTime::from_timestamp(now.as_second(), now.subsec_nanosecond().unsigned_abs())
+        .unwrap_or_default()
+}
+
 /// The date of `now` in `zone`, or in UTC.
 pub(crate) fn today_from(now: DateTime<Utc>, zone: Option<Tz>) -> NaiveDate {
     zone.map_or_else(
@@ -120,7 +127,7 @@ impl DatePicker {
     /// Today: the set date, else the ambient clock in the zone, else in UTC.
     fn today_in(&self) -> NaiveDate {
         self.today
-            .unwrap_or_else(|| today_from(autumn_web::time::ambient_now(), self.zone))
+            .unwrap_or_else(|| today_from(utc_from(autumn_web::time::ambient_now()), self.zone))
     }
 
     /// The first month to show: the one of `anchor`, else of today, moved

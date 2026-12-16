@@ -25,6 +25,12 @@ pub fn parse_date(raw: &str) -> Option<NaiveDate> {
 #[must_use]
 pub fn parse_datetime(raw: &str, zone: Option<Tz>) -> Option<NaiveDateTime> {
     let raw = raw.trim().replacen(' ', "T", 1);
+    // A `jiff` zoned value ends with its zone name: `...-05:00[America/New_York]`.
+    // The offset before the name fixes the instant, so drop the name.
+    let raw = match raw.split_once('[') {
+        Some((instant, zone)) if zone.ends_with(']') => instant.to_owned(),
+        _ => raw,
+    };
     if let Ok(instant) = DateTime::parse_from_rfc3339(&raw) {
         return Some(zone.map_or_else(
             || instant.naive_local(),
