@@ -19,10 +19,10 @@ use autumn_web::form::{
     deserialize_datetime_local_utc_option, deserialize_naive_datetime_local,
     deserialize_naive_datetime_local_option,
 };
+use autumn_web::time::tz::TimeZone as JiffZone;
+use autumn_web::time::{Timestamp, ZonedDateTime, civil};
 use autumn_web::time_zone::parse_local_datetime;
-use chrono::{
-    DateTime, Local, LocalResult, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Timelike, Utc,
-};
+use chrono::{DateTime, LocalResult, NaiveDate, NaiveTime, TimeZone, Timelike, Utc};
 use chrono_tz::Tz;
 use proptest::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -35,6 +35,20 @@ fn value_of(html: &str, name: &str) -> String {
         .map_or_else(|| panic!("no value: {html}"), |i| i + marker.len());
     let end = html[start..].find('"').expect("closing quote") + start;
     html[start..end].to_owned()
+}
+
+/// The `jiff` form of a `chrono` instant. Autumn forms read `jiff` types.
+fn ts(at: DateTime<Utc>) -> Timestamp {
+    Timestamp::new(
+        at.timestamp(),
+        i32::try_from(at.timestamp_subsec_nanos()).expect("nanos"),
+    )
+    .expect("in range")
+}
+
+/// The `jiff` zone of a `chrono-tz` zone.
+fn jiff_zone(tz: Tz) -> JiffZone {
+    JiffZone::get(tz.name()).expect("known zone")
 }
 
 /// Post `value` as the form field `at` and read it with `T`.
@@ -66,47 +80,47 @@ fn picker() -> DateTimePicker {
 #[derive(Deserialize)]
 struct Utcs {
     #[serde(deserialize_with = "deserialize_datetime_local_utc")]
-    at: DateTime<Utc>,
+    at: Timestamp,
 }
 
 #[derive(Deserialize)]
 struct UtcOptions {
     #[serde(default, deserialize_with = "deserialize_datetime_local_utc_option")]
-    at: Option<DateTime<Utc>>,
+    at: Option<Timestamp>,
 }
 
 #[derive(Deserialize)]
 struct Locals {
     #[serde(deserialize_with = "deserialize_datetime_local_local")]
-    at: DateTime<Local>,
+    at: ZonedDateTime,
 }
 
 #[derive(Deserialize)]
 struct LocalOptions {
     #[serde(default, deserialize_with = "deserialize_datetime_local_local_option")]
-    at: Option<DateTime<Local>>,
+    at: Option<ZonedDateTime>,
 }
 
 #[derive(Deserialize)]
 struct Naives {
     #[serde(deserialize_with = "deserialize_naive_datetime_local")]
-    at: NaiveDateTime,
+    at: civil::DateTime,
 }
 
 #[derive(Deserialize)]
 struct NaiveOptions {
     #[serde(default, deserialize_with = "deserialize_naive_datetime_local_option")]
-    at: Option<NaiveDateTime>,
+    at: Option<civil::DateTime>,
 }
 
 #[derive(Deserialize)]
 struct Dates {
-    at: NaiveDate,
+    at: civil::Date,
 }
 
 #[derive(Deserialize)]
 struct Times {
-    at: NaiveTime,
+    at: civil::Time,
 }
 
 /// Instants from 1900 to 2100, with millisecond fractions one time in four.
@@ -141,6 +155,7 @@ proptest! {
 
     #[test]
     fn utc_round_trips_exactly(at in instant()) {
+        let at = ts(at);
         let value = render_datetime(at, &picker());
         prop_assert!(!value.ends_with('Z'), "{value}");
         prop_assert_eq!(post::<Utcs>(&value).at, at);
@@ -149,7 +164,7 @@ proptest! {
 
     #[test]
     fn naive_round_trips_exactly(at in instant()) {
-        let naive = at.naive_utc();
+        let naive = ts(at).to_zoned_datetime(JiffZone::UTC).datetime();
         let value = render_datetime(naive, &picker());
         prop_assert_eq!(post::<Naives>(&value).at, naive);
         prop_assert_eq!(post::<NaiveOptions>(&value).at, Some(naive));
@@ -157,17 +172,19 @@ proptest! {
 
     #[test]
     fn local_round_trip_is_stable(at in instant()) {
-        let local = at.with_timezone(&Local);
-        let value = render_datetime(local, &picker());
+        let local = ts(at).to_zoned_datetime(JiffZone::system());
+        let value = render_datetime(&local, &picker());
         let read = post::<Locals>(&value).at;
-        prop_assert_eq!(post::<LocalOptions>(&value).at, Some(read));
+        prop_assert_eq!(post::<LocalOptions>(&value).at, Some(read.clone()));
         // Stable: the read value renders to the same text.
-        prop_assert_eq!(&render_datetime(read, &picker()), &value);
-        match Local.from_local_datetime(&local.naive_local()) {
-            LocalResult::Single(_) => prop_assert_eq!(read, local),
-            LocalResult::Ambiguous(earliest, _) => prop_assert_eq!(read, earliest),
-            LocalResult::None => prop_assert!(false, "an instant cannot be in a gap"),
-        }
+        prop_assert_eq!(&render_datetime(&read, &picker()), &value);
+        // A wall clock that a fall-back change repeats reads as the earlier
+        // instant. The zone rules come from `jiff`, as in the deserializer.
+        let earlier = JiffZone::system()
+            .to_ambiguous_timestamp(local.datetime())
+            .earlier()
+            .expect("an instant is never in a gap");
+        prop_assert_eq!(read.timestamp(), earlier);
     }
 
     #[test]
@@ -187,25 +204,32 @@ proptest! {
         // `parse_local_datetime` reads minutes. It agrees when the wall clock
         // is a whole minute. An old offset can have seconds.
         if wall.second() == 0 && wall.nanosecond() == 0 {
-            prop_assert_eq!(parse_local_datetime(&value, tz).ok(), Some(read));
+            prop_assert_eq!(parse_local_datetime(&value, &jiff_zone(tz)).ok(), Some(ts(read)));
         }
     }
 
     #[test]
     fn a_date_round_trips_exactly(at in instant()) {
         #[derive(Serialize)]
-        struct Form { at: NaiveDate }
-        let day = at.date_naive();
+        struct Form { at: civil::Date }
+        let day = ts(at).to_zoned_datetime(JiffZone::UTC).date();
         let html = date_picker(&Changeset::new(Form { at: day }), "at", "At",
-            &DatePicker::new().today(day), &FieldOptions::new()).into_string();
+            &DatePicker::new().today(at.date_naive()), &FieldOptions::new()).into_string();
         prop_assert_eq!(post::<Dates>(&value_of(&html, "at")).at, day);
     }
 
     #[test]
     fn a_time_round_trips_exactly(secs in 0_u32..86_400) {
         #[derive(Serialize)]
-        struct Form { at: NaiveTime }
+        struct Form { at: civil::Time }
         let t = NaiveTime::from_num_seconds_from_midnight_opt(secs, 0).expect("t");
+        let t = civil::Time::new(
+            i8::try_from(t.hour()).expect("hour"),
+            i8::try_from(t.minute()).expect("minute"),
+            i8::try_from(t.second()).expect("second"),
+            0,
+        )
+        .expect("t");
         let html = time_picker(&Changeset::new(Form { at: t }), "at", "At",
             &TimePicker::new(), &FieldOptions::new()).into_string();
         prop_assert_eq!(post::<Times>(&value_of(&html, "at")).at, t);
@@ -260,5 +284,5 @@ fn an_offset_with_seconds_round_trips() {
     let value = render_datetime(at, &zoned);
     assert_eq!(value, "1903-01-06T15:40:10");
     assert_eq!(parse_in_zone(&value, kolkata), Some(at));
-    assert!(parse_local_datetime(&value, kolkata).is_err());
+    assert!(parse_local_datetime(&value, &jiff_zone(kolkata)).is_err());
 }

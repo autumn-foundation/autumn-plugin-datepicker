@@ -1,6 +1,6 @@
 # CLAUDE.md - autumn-datepicker-plugin
 
-A widget pack for Autumn (`autumn-web` 0.10). See `README.md` and
+A widget pack for Autumn (`autumn-web` 0.12). See `README.md` and
 `docs/guide/datepicker.md`.
 
 ## Layout

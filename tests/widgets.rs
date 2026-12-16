@@ -421,7 +421,9 @@ fn today_follows_the_time_zone() {
             &FieldOptions::new(),
         )
         .into_string();
-        let today = autumn_web::time::ambient_now()
+        let now = autumn_web::time::ambient_now();
+        let today = chrono::DateTime::from_timestamp(now.as_second(), 0)
+            .expect("in range")
             .with_timezone(&zone)
             .date_naive();
         assert!(

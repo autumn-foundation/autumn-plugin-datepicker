@@ -154,12 +154,14 @@ invalid `label_format` panics.
 offset. HTML allows at most three fraction digits, so the picker drops the
 time below one millisecond.
 
+The `autumn_web::form` deserializers return the `autumn_web::time` types:
+
 | Field type | Read the post with |
 |---|---|
-| `NaiveDateTime` | `deserialize_naive_datetime_local` |
-| `DateTime<Utc>` | `deserialize_datetime_local_utc` |
-| `DateTime<Local>` | `deserialize_datetime_local_local` |
-| `DateTime<Utc>` shown in a user zone | `value::parse_in_zone(raw, tz)` |
+| `civil::DateTime` | `deserialize_naive_datetime_local` |
+| `Timestamp` | `deserialize_datetime_local_utc` |
+| `ZonedDateTime` in the server zone | `deserialize_datetime_local_local` |
+| `chrono::DateTime<Utc>` shown in a user zone | `value::parse_in_zone(raw, tz)` |
 
 For a user zone, set `DateTimePicker::time_zone(tz)`. The input shows the
 wall clock in `tz`. `DateTimePicker::locale` sets the text of both parts.

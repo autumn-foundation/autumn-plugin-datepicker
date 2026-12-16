@@ -20,7 +20,7 @@ axe, console and keyboard checks in Chromium.
 
 ```toml
 [dependencies]
-autumn-datepicker-plugin = "0.1"
+autumn-datepicker-plugin = "0.2"
 ```
 
 Add the plugin. It serves the CSS, the JS, the month route and the
@@ -56,9 +56,9 @@ date_picker(&changeset, "due", "Due date", &picker, &FieldOptions::new())
 
 | Picker | Input | Helper | Field type |
 |---|---|---|---|
-| `DatePicker` | `date` | `date_picker` | `NaiveDate` |
-| `TimePicker` | `time` | `time_picker` | `NaiveTime` |
-| `DateTimePicker` | `datetime-local` | `datetime_picker` | `NaiveDateTime`, `DateTime<Utc>`, `DateTime<Local>` |
+| `DatePicker` | `date` | `date_picker` | `civil::Date`, `NaiveDate` |
+| `TimePicker` | `time` | `time_picker` | `civil::Time`, `NaiveTime` |
+| `DateTimePicker` | `datetime-local` | `datetime_picker` | `civil::DateTime`, `Timestamp`, `ZonedDateTime` (`autumn_web::time`); `NaiveDateTime`, `DateTime<Utc>` |
 | `DateRangePicker` | two `date` | `date_range_picker` | `DateRange` |
 
 With `form_for`, use `.override_field("due", FieldControl::custom(DatePicker::new()))`.
