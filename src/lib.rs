@@ -51,7 +51,7 @@ pub use widgets::{
 };
 
 /// The `autumn-web` range this plugin supports.
-pub const AUTUMN_WEB_RANGE: &str = "0.10";
+pub const AUTUMN_WEB_RANGE: &str = "0.12";
 
 /// Installs the widget pack and the month route.
 #[derive(Debug, Clone, Default)]

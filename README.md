@@ -20,7 +20,7 @@ axe, console and keyboard checks in Chromium.
 
 ```toml
 [dependencies]
-autumn-datepicker-plugin = "0.1"
+autumn-datepicker-plugin = "0.2"
 ```
 
 Add the plugin. It serves the CSS, the JS, the month route and the

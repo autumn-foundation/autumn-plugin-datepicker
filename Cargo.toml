@@ -1,6 +1,6 @@
 [package]
 name = "autumn-datepicker-plugin"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.97.0"
 description = "Date, time, date-time and date-range pickers for Autumn: a server-rendered calendar on native inputs"
@@ -14,7 +14,7 @@ include = ["src/**", "assets/**", "i18n/**", "README.md", "CHANGELOG.md", "LICEN
 [dependencies]
 # `maud` for the widgets and stories, `htmx` for the month route. No `db`:
 # a picker needs no database, and an app with `db` still unifies it.
-autumn-web = { version = "0.10", default-features = false, features = ["maud", "htmx"] }
+autumn-web = { version = "0.12", default-features = false, features = ["maud", "htmx"] }
 # The same majors as autumn-web, so Cargo builds one copy of each.
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
 chrono-tz = "0.10"
